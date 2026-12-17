@@ -139,7 +139,9 @@ export async function run() {
   await caption("When you're one step away, cross to the target.");
   await sleep(1400);
   await press("btnCross");
-  await sleep(4300); // judge + win animation + results opening
+  await sleep(1600);
+  if (capEl) { capEl.classList.add("leave"); await sleep(300); capEl.remove(); capEl = null; } // clear the stage for the win
+  await sleep(2600); // win animation + results opening
 
   await caption("Fewer links wins. Then compare with the AI.", "You: 4 links · AI: 5");
   await sleep(4200);

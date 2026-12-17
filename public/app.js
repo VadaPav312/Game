@@ -216,6 +216,7 @@ function finish(result) {
     stats.streak = 0;
   }
   save(); saveStats();
+  fetchRival().catch(() => {}); // start early so results open complete
   setTimeout(showEnd, result === "won" ? 2200 : 900);
 }
 
@@ -229,39 +230,52 @@ function shareText() {
 const pathHtml = (words) =>
   `<div class="path">${words.map((w, i) => `<span class="chip ${i === 0 || i === words.length - 1 ? "end" : ""}">${esc(w)}</span>`).join('<span class="arrow">→</span>')}</div>`;
 
+// Fetch the AI's own bridge once; shared by finish() and showEnd().
+let rivalReq = null;
+function fetchRival() {
+  if (state.rival) return Promise.resolve(state.rival);
+  rivalReq ||= api({ action: "rival", start: puzzle.start, target: puzzle.target })
+    .then(({ path }) => { state.rival = path; save(); return path; })
+    .catch((e) => { rivalReq = null; throw e; });
+  return rivalReq;
+}
+
+function rivalSection() {
+  if (!state.rival) return { html: `<p class="muted">The AI is plotting its own bridge…</p>`, verdict: "" };
+  const n = links(), ai = state.rival.length - 1;
+  const verdict = state.status !== "won" ? "" : n < ai ? "You beat the AI." : n === ai ? "Tied with the AI." : `The AI did it in ${ai}. Rematch tomorrow.`;
+  return { html: pathHtml(state.rival), verdict };
+}
+
 async function showEnd() {
+  const dlg = $("dlgEnd");
+  if (dlg.open) return;
   const won = state.status === "won";
   const n = links();
-  const body = $("endBody");
-  const draw = () => {
-    let rivalHtml = `<p class="muted">The AI is plotting its own bridge…</p>`;
-    let verdict = "";
-    if (state.rival) {
-      const ai = state.rival.length - 1;
-      rivalHtml = pathHtml(state.rival);
-      if (won) verdict = n < ai ? "You beat the AI." : n === ai ? "Tied with the AI." : `The AI did it in ${ai}. Rematch tomorrow.`;
-    }
-    body.innerHTML = `
-      <h2>${won ? "Bridge complete!" : "Your bridge collapsed"}</h2>
-      ${won ? `<div class="big">${n}<small>link${n === 1 ? "" : "s"}</small></div>` : `<p>The river claimed you. ${state.lives <= 0 ? "Out of planks." : "Out of links."}</p>`}
-      <div class="cells">${state.events.map(cell).join("")}</div>
-      ${pathHtml(state.chain.map((c) => c.word).concat(won ? [] : ["…", puzzle.target]))}
-      <h3 class="label">The AI's bridge</h3>
-      ${rivalHtml}
-      <div class="verdict">${verdict}</div>
-      <button class="primary wide" id="btnShare">Share result</button>
-      <div class="next">Next bridge in<b id="countdown">--:--:--</b></div>`;
-    $("btnShare").onclick = share;
-    tick();
-  };
-  draw();
-  if (!$("dlgEnd").open) $("dlgEnd").showModal();
+  // Give the AI a moment so the summary opens complete instead of redrawing.
+  await Promise.race([fetchRival().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+  const r = rivalSection();
+  $("endBody").innerHTML = `
+    <h2>${won ? "Bridge complete!" : "Your bridge collapsed"}</h2>
+    ${won ? `<div class="big">${n}<small>link${n === 1 ? "" : "s"}</small></div>` : `<p>The river claimed you. ${state.lives <= 0 ? "Out of planks." : "Out of links."}</p>`}
+    <div class="cells">${state.events.map(cell).join("")}</div>
+    ${pathHtml(state.chain.map((c) => c.word).concat(won ? [] : ["…", puzzle.target]))}
+    <h3 class="label">The AI's bridge</h3>
+    <div id="rivalBox">${r.html}</div>
+    <div class="verdict" id="verdict">${r.verdict}</div>
+    <button class="primary wide" id="btnShare">Share result</button>
+    <div class="next">Next bridge in<b id="countdown">--:--:--</b></div>`;
+  $("btnShare").onclick = share;
+  tick();
+  dlg.showModal();
   if (!state.rival) {
     try {
-      const { path } = await api({ action: "rival", start: puzzle.start, target: puzzle.target });
-      state.rival = path; save(); draw();
+      await fetchRival();
+      const s = rivalSection(); // patch only the AI part; nothing else re-animates
+      $("rivalBox").innerHTML = s.html;
+      $("verdict").textContent = s.verdict;
     } catch {
-      body.querySelector(".muted") && (body.querySelector(".muted").textContent = "The AI couldn't be reached. Try reopening results.");
+      $("rivalBox").innerHTML = `<p class="muted">The AI couldn't be reached. Try reopening results.</p>`;
     }
   }
 }
