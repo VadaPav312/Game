@@ -9,11 +9,13 @@ const square = (e) => (e.t === "hint" ? "❔" : e.t === "snap" ? "⬛" : e.s >= 
 const cell = (e, k) => `<i style="--k:${k}" class="cell ${e.t === "hint" ? "ch" : e.t === "snap" ? "cx" : tier(e.s)}"></i>`;
 
 const today = dayNumber();
-const puzzle = puzzleFor(today);
+const DEMO = new URLSearchParams(location.search).has("demo");
+const demo = DEMO ? await import("./demo.js") : null;
+const puzzle = DEMO ? { ...puzzleFor(today), ...demo.PUZZLE } : puzzleFor(today);
 const KEY = `span:day:${today}`;
 const STATS_KEY = "span:stats";
 
-let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
+let state = (!DEMO && JSON.parse(localStorage.getItem(KEY) || "null")) || {
   chain: [{ word: puzzle.start }], // accepted words; each after the first has score + reason
   events: [], // in order: {t:'ok',s} | {t:'snap'} | {t:'hint'}
   lives: LIVES,
@@ -21,16 +23,17 @@ let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
   status: "playing",
   rival: null,
 };
-let stats = JSON.parse(localStorage.getItem(STATS_KEY) || "null") || { played: 0, wins: 0, streak: 0, best: 0, lastWin: 0, dist: {} };
+let stats = (!DEMO && JSON.parse(localStorage.getItem(STATS_KEY) || "null")) || { played: 0, wins: 0, streak: 0, best: 0, lastWin: 0, dist: {} };
 let busy = false;
 
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-const saveStats = () => localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+const save = () => !DEMO && localStorage.setItem(KEY, JSON.stringify(state));
+const saveStats = () => !DEMO && localStorage.setItem(STATS_KEY, JSON.stringify(stats));
 const last = () => state.chain[state.chain.length - 1].word;
 const links = () => state.chain.length - 1 + state.hints;
 const used = () => new Set(state.chain.map((c) => c.word));
 
 async function api(body) {
+  if (DEMO) return demo.mockApi(body);
   const r = await fetch("/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Network trouble, try again.");
@@ -265,6 +268,7 @@ async function showEnd() {
 
 async function share() {
   const text = shareText();
+  if (DEMO) { $("btnShare").textContent = "Copied to clipboard ✓"; return; }
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text });
     else { await navigator.clipboard.writeText(text); $("btnShare").textContent = "Copied to clipboard ✓"; }
@@ -314,6 +318,7 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 render();
 tick();
 requestAnimationFrame(() => document.body.classList.remove("loading"));
-if (!localStorage.getItem("span:seenHelp")) { localStorage.setItem("span:seenHelp", "1"); $("dlgHelp").showModal(); }
+if (DEMO) demo.run();
+else if (!localStorage.getItem("span:seenHelp")) { localStorage.setItem("span:seenHelp", "1"); $("dlgHelp").showModal(); }
 else if (state.status !== "playing") showEnd();
 else $("word").focus();
