@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400">
+  <rect width="1200" height="400" fill="#0b0a09"/>
+  <g transform="translate(56 56) scale(0.5625)">
+    <rect x="64" y="196" width="96" height="96" rx="8" fill="#ff5b14"/>
+    <rect x="172" y="236" width="48" height="16" fill="#ff5b14"/>
+    <rect x="232" y="236" width="48" height="16" fill="#ff8a52"/>
+    <rect x="292" y="236" width="48" height="16" fill="#f2efe9"/>
+    <rect x="355" y="199" width="90" height="90" rx="7" fill="none" stroke="#ff5b14" stroke-width="6" stroke-dasharray="14 9"/>
+    <g stroke="#ff5b14" stroke-width="6" stroke-linecap="round">
+      <line x1="112" y1="356" x2="400" y2="356" opacity=".55"/>
+      <line x1="152" y1="384" x2="360" y2="384" opacity=".3"/>
+      <line x1="196" y1="412" x2="316" y2="412" opacity=".15"/>
+    </g>
+  </g>
+  <text x="370" y="232" font-family="'Archivo Black', 'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="168" letter-spacing="6" fill="#f2efe9">SPAN<tspan fill="#ff5b14">.</tspan></text>
+  <text x="376" y="292" font-family="'JetBrains Mono', 'SF Mono', Menlo, monospace" font-size="30" letter-spacing="6" fill="#8b8880">THE DAILY WORD BRIDGE</text>
+</svg>
