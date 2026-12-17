@@ -102,15 +102,27 @@ async function link(word, wait = 2700) {
   await sleep(wait);
 }
 
+const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
 export async function run() {
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
 
   // 1. Click-to-start screen, so you can start recording first
-  const start = layer(`<img src="logo-mark.svg" alt=""><h1>SPAN<span>.</span></h1><p>The daily word bridge</p><p class="hint">Click anywhere to start the demo</p>`);
+  const start = layer(`<img src="logo-mark.svg" alt=""><h1>SPAN<span>.</span></h1><p>The daily word bridge</p><p class="hint">Press space to start</p>`);
   start.showPopover();
-  await new Promise((r) => start.addEventListener("click", r, { once: true }));
+  await new Promise((r) => {
+    const go = (e) => {
+      if (e.type === "keydown" && e.code !== "Space" && e.key !== "Enter") return;
+      e.preventDefault();
+      document.removeEventListener("keydown", go);
+      start.removeEventListener("click", go);
+      r();
+    };
+    document.addEventListener("keydown", go);
+    start.addEventListener("click", go);
+  });
   start.classList.add("out");
   await sleep(700);
   start.hidePopover();
@@ -153,7 +165,7 @@ export async function run() {
 
   // 3. End card
   if (capEl) { capEl.classList.add("leave"); await sleep(300); capEl.remove(); capEl = null; }
-  const end = layer(`<img src="logo-mark.svg" alt=""><h1>SPAN<span>.</span></h1><p>Build today's bridge</p><p class="url">${location.host}</p>`);
+  const end = layer(`<img src="logo-mark.svg" alt=""><h1>SPAN<span>.</span></h1><p>Build today's bridge</p>${isLocal ? "" : `<p class="url">${location.host}</p>`}`);
   end.style.opacity = "0";
   end.showPopover();
   requestAnimationFrame(() => (end.style.opacity = "1"));
