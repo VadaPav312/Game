@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node server.mjs",
-    "mock": "MOCK=1 node server.mjs"
+    "dev": "node scripts/dev-server.mjs",
+    "mock": "MOCK=1 node scripts/dev-server.mjs"
   }
 }
