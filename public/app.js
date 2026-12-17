@@ -58,6 +58,11 @@ function render() {
   $("board").innerHTML = html;
 
   $("fromWord").textContent = last();
+  $("pairStart").textContent = puzzle.start;
+  $("pairTarget").textContent = puzzle.target;
+  $("panelStreak").textContent = stats.streak;
+  const stage = $("stage");
+  requestAnimationFrame(() => (stage.scrollTop = stage.scrollHeight));
   $("crossWord").textContent = puzzle.target;
   const over = state.status !== "playing";
   $("form").style.display = over ? "none" : "";
@@ -210,11 +215,11 @@ async function share() {
 }
 
 function tick() {
-  const el = $("countdown");
-  if (!el) return;
   const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const s = Math.max(0, Math.floor((mid - now) / 1000));
-  el.textContent = [s / 3600, (s % 3600) / 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":");
+  const txt = [s / 3600, (s % 3600) / 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":");
+  $("panelNext").textContent = txt;
+  if ($("countdown")) $("countdown").textContent = txt;
   if (s === 0) location.reload();
 }
 setInterval(tick, 1000);
@@ -250,6 +255,7 @@ $("btnStats").onclick = showStats;
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
 
 render();
+tick();
 if (!localStorage.getItem("span:seenHelp")) { localStorage.setItem("span:seenHelp", "1"); $("dlgHelp").showModal(); }
 else if (state.status !== "playing") showEnd();
 else $("word").focus();

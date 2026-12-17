@@ -13,37 +13,55 @@
 </head>
 <body>
   <header class="top">
-    <button class="icon" id="btnHelp" aria-label="How to play">?</button>
     <div class="brand">
       <h1>SPAN</h1>
       <div class="sub" id="puzzleLabel">Daily word bridge</div>
     </div>
-    <button class="icon" id="btnStats" aria-label="Statistics">≡</button>
+    <div class="top-actions">
+      <button class="icon" id="btnHelp" aria-label="How to play">?</button>
+      <button class="icon" id="btnStats" aria-label="Statistics">≡</button>
+    </div>
   </header>
 
-  <main>
-    <div class="status">
-      <div class="lives" id="lives" aria-label="Lives"></div>
-      <div class="count" id="count">0 links</div>
-    </div>
-
-    <section class="board" id="board" aria-live="polite"></section>
-
-    <section class="play" id="play">
-      <div class="toast" id="toast" role="status"></div>
-      <form id="form" autocomplete="off">
-        <label for="word" class="from">Link from <b id="fromWord"></b></label>
-        <div class="row">
-          <input id="word" maxlength="28" placeholder="type a linked word…" autocapitalize="off" spellcheck="false" />
-          <button type="submit" class="primary" id="btnLink">Link</button>
-        </div>
-        <div class="row actions">
-          <button type="button" class="ghost" id="btnCross">Cross to <b id="crossWord"></b> →</button>
-          <button type="button" class="ghost small" id="btnHint">Hint +1</button>
-        </div>
-      </form>
+  <div class="layout">
+    <section class="stage" id="stage">
+      <div class="board" id="board" aria-live="polite"></div>
     </section>
-  </main>
+
+    <aside class="panel">
+      <div class="today">
+        <div class="label">Today's crossing</div>
+        <div class="pair"><span id="pairStart"></span><i></i><span id="pairTarget"></span></div>
+      </div>
+
+      <div class="status">
+        <div class="lives" id="lives" aria-label="Lives"></div>
+        <div class="count" id="count">0 links</div>
+      </div>
+
+      <section class="play" id="play">
+        <div class="toast" id="toast" role="status"></div>
+        <form id="form" autocomplete="off">
+          <label for="word" class="from">Link from <b id="fromWord"></b></label>
+          <div class="row">
+            <input id="word" maxlength="28" placeholder="type a linked word…" autocapitalize="off" spellcheck="false" />
+            <button type="submit" class="primary" id="btnLink">Link</button>
+          </div>
+          <div class="row actions">
+            <button type="button" class="ghost" id="btnCross">Cross to <b id="crossWord"></b> →</button>
+            <button type="button" class="ghost small" id="btnHint">Hint +1</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="panel-foot">
+        <div class="legend">
+          <span><i class="cell c9"></i>9–10</span><span><i class="cell c7"></i>7–8</span><span><i class="cell c6"></i>6</span><span><i class="cell cx"></i>snap</span>
+        </div>
+        <div class="foot-row"><span>Streak <b id="panelStreak">0</b></span><span>Next bridge <b id="panelNext">--:--:--</b></span></div>
+      </div>
+    </aside>
+  </div>
 
   <dialog id="dlgHelp">
     <form method="dialog"><button class="close" aria-label="Close">×</button></form>
