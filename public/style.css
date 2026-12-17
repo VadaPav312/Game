@@ -1,5 +1,7 @@
 :root {
-  --bg: #0a0a0a;
+  --bg: #0b0a09;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
   --surface: #131313;
   --surface-2: #1b1b1b;
   --line: #262626;
@@ -69,7 +71,7 @@ body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; ove
 .rope { grid-column: 2; align-self: stretch; }
 .link .score { grid-column: 1; justify-self: end; padding-right: 16px; font: 700 14px var(--mono); }
 .link .meta { grid-column: 3; padding-left: 16px; font-size: 14px; line-height: 1.35; color: var(--muted); max-width: 260px; }
-.link .meta, .link .score { background: var(--bg); padding-top: 2px; padding-bottom: 2px; }
+
 .gap { width: 2px; height: 64px; background: repeating-linear-gradient(180deg, var(--muted) 0 4px, transparent 4px 9px); }
 
 /* score tiers: orange intensity, no rainbow */
@@ -207,3 +209,152 @@ dialog b { color: var(--ink); }
   .link .meta { font-size: 12px; }
   .big { font-size: 52px; }
 }
+
+/* =========================================================
+   Atmosphere: film grain, fading grid, river horizon, watermark
+   ========================================================= */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: .07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.top { background: rgba(11, 10, 9, .7); backdrop-filter: blur(12px); position: relative; z-index: 2; }
+
+.stage-wrap { position: relative; min-height: 0; overflow: hidden; isolation: isolate; }
+.stage { position: absolute; inset: 0; background: none; padding: 56px 24px 72px; }
+.stage-wrap > [aria-hidden] { position: absolute; pointer-events: none; z-index: -1; }
+
+.bg-grid {
+  inset: -48px;
+  background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 20%, transparent 80%);
+          mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 20%, transparent 80%);
+  animation: gridDrift 40s linear infinite;
+}
+.bg-horizon {
+  left: -10%; right: -10%; bottom: -38%; height: 70%;
+  background: radial-gradient(closest-side, rgba(255, 91, 20, .22), rgba(255, 91, 20, .06) 55%, transparent 75%);
+  animation: breathe 9s ease-in-out infinite; transition: opacity 1.6s var(--ease), transform 1.6s var(--ease);
+}
+.bg-horizon::after { /* the river: thin drifting lines */
+  content: ""; position: absolute; left: 0; right: 0; top: 38%; height: 28%;
+  background: repeating-linear-gradient(180deg, rgba(255, 140, 80, .16) 0 1px, transparent 1px 9px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  animation: river 14s linear infinite;
+}
+.stage-wrap.won .bg-horizon { opacity: 1; transform: scale(1.25); animation: none; }
+.watermark {
+  left: 50%; bottom: 7%; transform: translateX(-50%);
+  font-size: clamp(72px, 13vw, 230px); font-weight: 900; font-stretch: 125%; line-height: 1;
+  text-transform: uppercase; white-space: nowrap; letter-spacing: -.01em;
+  color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, .045);
+  animation: fadeIn 1.6s var(--ease) .5s both;
+}
+.panel { background: rgba(19, 18, 17, .92); position: relative; z-index: 1; }
+
+/* =========================================================
+   Motion
+   ========================================================= */
+.node, .link { animation: none; }
+
+/* new link: rope draws down, label slides in, node springs in */
+.link.enter .rope { transform-origin: top; animation: draw .5s var(--ease) var(--d) both; }
+.link.enter .score { animation: slideL .5s var(--ease) calc(var(--d) + 120ms) both; }
+.link.enter .meta { animation: slideR .5s var(--ease) calc(var(--d) + 180ms) both; }
+.node.enter { animation: nodeIn .6s var(--spring) var(--d) both; }
+.node.settle { animation: settle .55s var(--ease) both; }
+
+/* judge thinking: word hangs in the gap, dashes march */
+.gap { position: relative; transition: height .3s var(--ease); }
+.gap.thinking { animation: march .6s linear infinite; background: repeating-linear-gradient(180deg, var(--orange) 0 4px, transparent 4px 9px); background-size: 2px 9px; }
+.probe {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  padding: 7px 14px; white-space: nowrap; background: var(--bg); border: 1px dashed var(--orange-2); border-radius: 4px;
+  font-weight: 700; font-stretch: 110%; text-transform: uppercase; letter-spacing: .04em; font-size: 14px; color: var(--orange-2);
+  animation: probeIn .35s var(--spring) both, probePulse 1.2s ease-in-out .35s infinite;
+}
+.probe.fall { animation: fall 1s cubic-bezier(.55, 0, .8, .4) forwards; border-style: solid; border-color: var(--dim); color: var(--muted); text-decoration: line-through; }
+
+/* lives: a plank tumbles away */
+.plank.drop { animation: plankDrop .9s var(--ease) both; }
+#count b { display: inline-block; color: var(--ink); }
+#count.bump b { animation: bump .45s var(--spring); }
+
+/* win: light runs down the bridge, ring around the target */
+.rope { position: relative; }
+.rope::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; box-shadow: 0 0 14px 2px var(--orange); }
+.board.won .rope::after { animation: flash .8s var(--ease) calc(var(--i) * 110ms + 350ms) both; }
+.node.target.reached::after {
+  content: ""; position: absolute; inset: -2px; border: 2px solid var(--orange); border-radius: 6px;
+  animation: ring 1.4s var(--ease) .2s 3 both;
+}
+.node.target.reached { animation: targetLand .7s var(--spring) both; }
+
+/* controls */
+button { transition: transform .15s var(--ease), background .15s, color .15s, border-color .15s; }
+button:active:not(:disabled) { transform: scale(.96); }
+input { transition: border-color .2s, box-shadow .25s var(--ease); }
+input:focus { box-shadow: 0 0 0 4px rgba(255, 91, 20, .14); }
+.toast { opacity: 0; transform: translateY(-6px); transition: max-height .35s var(--ease), opacity .3s var(--ease), transform .35s var(--ease), padding .35s var(--ease), margin .35s var(--ease); }
+.toast.show { opacity: 1; transform: none; }
+
+/* page load */
+.top { animation: dropIn .7s var(--ease) both; }
+.panel > * { animation: rise .7s var(--ease) both; }
+.panel > :nth-child(1) { animation-delay: .15s; } .panel > :nth-child(2) { animation-delay: .22s; }
+.panel > :nth-child(3) { animation-delay: .29s; } .panel > :nth-child(4) { animation-delay: .36s; }
+.pair span { display: inline-block; animation: rise .6s var(--ease) .3s both; }
+.pair i { transform-origin: left; animation: draw-x .8s var(--ease) .45s both; }
+.pair span:last-child { animation-delay: .7s; }
+
+/* dialogs */
+dialog[open] { animation: dlgIn .5s var(--spring) both; }
+dialog[open]::backdrop { animation: fadeIn .35s ease both; backdrop-filter: blur(6px); }
+dialog .cells .cell { animation: cellPop .45s var(--spring) calc(var(--k) * 70ms + 250ms) both; }
+dialog .big { animation: rise .6s var(--ease) .15s both; }
+dialog .path .chip { animation: rise .45s var(--ease) both; }
+
+@keyframes draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes draw-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes slideL { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes slideR { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes nodeIn { from { opacity: 0; transform: translateY(-14px) scale(.82); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes settle { from { transform: translateY(-70px); } to { transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes dropIn { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes march { to { background-position: 0 9px; } }
+@keyframes probeIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.7); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes probePulse { 50% { border-color: var(--orange); box-shadow: 0 0 0 4px rgba(255, 91, 20, .12); } }
+@keyframes fall {
+  0% { opacity: 1; transform: translate(-50%, -50%); }
+  15% { transform: translate(-50%, -46%) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-20%, 300px) rotate(28deg); }
+}
+@keyframes plankDrop {
+  0% { background: var(--orange); }
+  55% { background: var(--orange); transform: translateY(16px) rotate(50deg); opacity: 0; }
+  56% { transform: none; opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes bump { 40% { transform: scale(1.5); color: var(--orange); } }
+@keyframes flash { 0% { opacity: 0; } 30% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.35, 1.8); } }
+@keyframes targetLand { 0% { transform: scale(.9); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+@keyframes dlgIn { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes cellPop { from { opacity: 0; transform: scale(0) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes gridDrift { to { background-position: 48px 48px; } }
+@keyframes breathe { 50% { opacity: .75; transform: scale(1.06); } }
+@keyframes river { to { background-position: 0 90px; } }
+
+@media (max-width: 860px) {
+  .watermark { bottom: 4%; }
+  .stage { padding: 36px 16px 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+input:focus-visible { outline: none; }

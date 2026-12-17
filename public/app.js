@@ -6,7 +6,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const clean = (w) => w.toLowerCase().replace(/[^a-z' -]/g, "").replace(/\s+/g, " ").trim();
 const tier = (s) => (s >= 9 ? "c9" : s >= 7 ? "c7" : s >= PASS ? "c6" : "cx");
 const square = (e) => (e.t === "hint" ? "❔" : e.t === "snap" ? "⬛" : e.s >= 9 ? "🟧" : e.s >= 7 ? "🟨" : "⬜");
-const cell = (e) => `<i class="cell ${e.t === "hint" ? "ch" : e.t === "snap" ? "cx" : tier(e.s)}"></i>`;
+const cell = (e, k) => `<i style="--k:${k}" class="cell ${e.t === "hint" ? "ch" : e.t === "snap" ? "cx" : tier(e.s)}"></i>`;
 
 const today = dayNumber();
 const puzzle = puzzleFor(today);
@@ -38,24 +38,44 @@ async function api(body) {
 }
 
 /* ---------- rendering ---------- */
+let shown = 0; // chain items already on screen (only new ones animate in)
+let shownLives = null;
+let shownLinks = null;
+
 function render() {
   $("puzzleLabel").textContent = `Bridge #${puzzle.n} · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  $("lives").innerHTML = Array.from({ length: LIVES }, (_, i) => `<div class="plank ${i >= state.lives ? "lost" : ""}"></div>`).join("");
+  const lostNow = shownLives !== null && state.lives < shownLives;
+  $("lives").innerHTML = Array.from({ length: LIVES }, (_, i) =>
+    `<div class="plank ${i >= state.lives ? "lost" : ""} ${lostNow && i === state.lives ? "drop" : ""}"></div>`).join("");
+  shownLives = state.lives;
   const n = links();
-  $("count").textContent = `${n} link${n === 1 ? "" : "s"} · max ${MAX_LINKS}`;
+  $("count").innerHTML = `<b>${n}</b> link${n === 1 ? "" : "s"} · max ${MAX_LINKS}`;
+  if (shownLinks !== null && n !== shownLinks) bump($("count"));
+  shownLinks = n;
 
   const won = state.status === "won";
+  const first = shown === 0;
   let html = "";
   state.chain.forEach((c, i) => {
+    const fresh = i >= shown;
+    const d = first ? i * 110 : 0; // stagger on page load
     if (i > 0) {
-      html += `<div class="link"><span class="score ${tier(c.score)}">${c.score}/10</span><div class="rope ${tier(c.score)}"></div><div class="meta">${esc(c.reason)}</div></div>`;
+      html += `<div class="link ${fresh ? "enter" : ""}" style="--d:${d}ms;--i:${i}"><span class="score ${tier(c.score)}" ${fresh ? `data-count="${c.score}"` : ""}>${fresh ? 0 : c.score}/10</span><div class="rope ${tier(c.score)}"></div><div class="meta">${esc(c.reason)}</div></div>`;
     }
     const isStart = i === 0, isTarget = won && i === state.chain.length - 1;
     const cls = isStart ? "start" : isTarget ? "target reached" : "";
-    html += `<div class="node ${cls}">${isStart ? '<span class="tag">START</span>' : isTarget ? '<span class="tag">TARGET</span>' : ""}${esc(c.word)}</div>`;
+    html += `<div class="node ${cls} ${fresh ? "enter" : ""}" style="--d:${i > 0 ? d + 260 : d}ms">${isStart ? '<span class="tag">START</span>' : isTarget ? '<span class="tag">TARGET</span>' : ""}${esc(c.word)}</div>`;
   });
-  if (!won) html += `<div class="gap"></div><div class="node target pending"><span class="tag">TARGET</span>${esc(puzzle.target)}</div>`;
-  $("board").innerHTML = html;
+  const grew = !first && state.chain.length > shown;
+  if (!won) html += `<div class="gap" id="gap"></div><div class="node target pending ${first ? "enter" : grew ? "settle" : ""}" style="--d:${state.chain.length * 110}ms"><span class="tag">TARGET</span>${esc(puzzle.target)}</div>`;
+  const board = $("board");
+  board.innerHTML = html;
+  board.classList.toggle("won", won);
+  $("stage").parentElement.classList.toggle("won", won);
+  shown = state.chain.length;
+
+  for (const el of board.querySelectorAll("[data-count]")) countUp(el, +el.dataset.count, first ? 400 : 260);
+  $("watermark").textContent = puzzle.target;
 
   $("fromWord").textContent = last();
   $("pairStart").textContent = puzzle.start;
@@ -74,6 +94,39 @@ function render() {
     $("btnResults").onclick = showEnd;
   }
   $("btnHint").disabled = state.hints >= 2;
+}
+
+function bump(el) {
+  el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+}
+
+function countUp(el, to, delay) {
+  const start = performance.now() + delay, dur = 520;
+  const step = (now) => {
+    const p = Math.min(1, Math.max(0, (now - start) / dur));
+    el.textContent = `${Math.round(to * (1 - Math.pow(1 - p, 3)))}/10`;
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// While the judge thinks, the word hangs in the gap.
+function showProbe(word) {
+  const gap = $("gap");
+  if (!gap) return;
+  gap.classList.add("thinking");
+  gap.innerHTML = `<div class="probe">${esc(word)}</div>`;
+}
+
+// A rejected word falls off the bridge.
+function dropGhost(word) {
+  const gap = $("gap");
+  if (!gap) return;
+  const g = document.createElement("div");
+  g.className = "probe fall";
+  g.textContent = word;
+  gap.appendChild(g);
+  g.addEventListener("animationend", () => g.remove());
 }
 
 function toast(msg, kind = "info") {
@@ -100,6 +153,7 @@ async function tryLink(raw) {
   const from = last();
   setBusy(true);
   toast(`The judge is weighing <b>${esc(from)} → ${esc(word)}</b>…`);
+  showProbe(word);
   try {
     const { score, reason } = await api({ action: "judge", a: from, b: word });
     if (score >= PASS) {
@@ -118,7 +172,10 @@ async function tryLink(raw) {
     }
     $("word").value = "";
     save(); render();
+    if (score < PASS) dropGhost(word);
   } catch (e) {
+    const gap = $("gap");
+    if (gap) { gap.classList.remove("thinking"); gap.innerHTML = ""; }
     toast(esc(e.message), "bad");
   } finally {
     setBusy(false);
@@ -156,7 +213,7 @@ function finish(result) {
     stats.streak = 0;
   }
   save(); saveStats();
-  setTimeout(showEnd, result === "won" ? 1200 : 600);
+  setTimeout(showEnd, result === "won" ? 2200 : 900);
 }
 
 /* ---------- end screen ---------- */
@@ -256,6 +313,7 @@ for (const d of document.querySelectorAll("dialog")) d.addEventListener("click",
 
 render();
 tick();
+requestAnimationFrame(() => document.body.classList.remove("loading"));
 if (!localStorage.getItem("span:seenHelp")) { localStorage.setItem("span:seenHelp", "1"); $("dlgHelp").showModal(); }
 else if (state.status !== "playing") showEnd();
 else $("word").focus();
