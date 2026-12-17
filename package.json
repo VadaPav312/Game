@@ -1,0 +1,10 @@
+{
+  "name": "span-daily",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "mock": "MOCK=1 node server.mjs"
+  }
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SPAN — the daily word bridge</title>
+  <meta name="description" content="Build a bridge of linked words from one word to another. An AI judges every link. New puzzle every day." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23000'/><rect x='14' y='58' width='72' height='12' fill='%23ff5b14'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <button class="icon" id="btnHelp" aria-label="How to play">?</button>
+    <div class="brand">
+      <h1>SPAN</h1>
+      <div class="sub" id="puzzleLabel">Daily word bridge</div>
+    </div>
+    <button class="icon" id="btnStats" aria-label="Statistics">≡</button>
+  </header>
+
+  <main>
+    <div class="status">
+      <div class="lives" id="lives" aria-label="Lives"></div>
+      <div class="count" id="count">0 links</div>
+    </div>
+
+    <section class="board" id="board" aria-live="polite"></section>
+
+    <section class="play" id="play">
+      <div class="toast" id="toast" role="status"></div>
+      <form id="form" autocomplete="off">
+        <label for="word" class="from">Link from <b id="fromWord"></b></label>
+        <div class="row">
+          <input id="word" maxlength="28" placeholder="type a linked word…" autocapitalize="off" spellcheck="false" />
+          <button type="submit" class="primary" id="btnLink">Link</button>
+        </div>
+        <div class="row actions">
+          <button type="button" class="ghost" id="btnCross">Cross to <b id="crossWord"></b> →</button>
+          <button type="button" class="ghost small" id="btnHint">Hint +1</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="dlgHelp">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2>How to play</h2>
+    <p>Build a bridge of words from the <b>start</b> word to the <b>target</b> word.</p>
+    <ol>
+      <li>Type a word that is clearly linked to your last word.<br><span class="eg">apple → <b>pie</b> → <b>chart</b> → <b>map</b>…</span></li>
+      <li>An <b>AI judge</b> scores every link from 0 to 10. A score of <b>6+</b> holds the plank.</li>
+      <li>Under 6 and the plank <b>snaps</b>. You lose one of 3 lives.</li>
+      <li>When your last word links to the target, press <b>Cross</b>.</li>
+    </ol>
+    <p>The <b>fewer links</b> you use, the better. Hints cost +1 link. When you're done, see how the AI would have crossed.</p>
+    <div class="legend">
+      <span><i class="cell c9"></i>9–10 instant</span><span><i class="cell c7"></i>7–8 clear</span><span><i class="cell c6"></i>6 stretch</span><span><i class="cell cx"></i>snapped</span>
+    </div>
+    <p class="muted">A new bridge every day at midnight. Keep your streak alive.</p>
+    <form method="dialog"><button class="primary wide">Let's build</button></form>
+  </dialog>
+
+  <dialog id="dlgEnd">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <div id="endBody"></div>
+  </dialog>
+
+  <dialog id="dlgStats">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <div id="statsBody"></div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
